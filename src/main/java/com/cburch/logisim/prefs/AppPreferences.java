@@ -970,7 +970,7 @@ public class AppPreferences {
   public static final PrefMonitor<String> ADD_AFTER =
       create(
           new PrefMonitorStringOpts(
-              "afterAdd", new String[] {ADD_AFTER_EDIT, ADD_AFTER_UNCHANGED}, ADD_AFTER_EDIT));
+              "proAfterAdd", new String[] {ADD_AFTER_UNCHANGED, ADD_AFTER_EDIT}, ADD_AFTER_UNCHANGED));
 
   public static final String PIN_APPEAR_DOT_SMALL = "dot-small";
   public static final String PIN_APPEAR_DOT_MEDIUM = "dot-medium";

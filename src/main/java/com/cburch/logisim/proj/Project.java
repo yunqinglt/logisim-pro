@@ -26,7 +26,9 @@ import com.cburch.logisim.gui.main.SelectionActions;
 import com.cburch.logisim.gui.opts.OptionsFrame;
 import com.cburch.logisim.gui.test.TestFrame;
 import com.cburch.logisim.gui.test.TestThread;
+import com.cburch.logisim.std.base.BaseLibrary;
 import com.cburch.logisim.tools.AddTool;
+import com.cburch.logisim.tools.EditTool;
 import com.cburch.logisim.tools.Library;
 import com.cburch.logisim.tools.Tool;
 import com.cburch.logisim.util.CollectionUtil;
@@ -385,6 +387,16 @@ public class Project {
 
   public Dependencies getDependencies() {
     return depends;
+  }
+
+  public Tool getDefaultTool() {
+    final var toolbar = getOptions().getToolbarData();
+    for (final var candidate : toolbar.getContents()) {
+      if (candidate instanceof EditTool) return candidate;
+    }
+    final var base = file.getLibrary(BaseLibrary._ID);
+    final var edit = base == null ? null : base.getTool(EditTool._ID);
+    return edit == null ? toolbar.getFirstTool() : edit;
   }
 
   public Frame getFrame() {

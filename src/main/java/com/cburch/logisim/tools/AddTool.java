@@ -33,8 +33,6 @@ import com.cburch.logisim.instance.StdAttr;
 import com.cburch.logisim.prefs.AppPreferences;
 import com.cburch.logisim.prefs.PrefMonitorKeyStroke;
 import com.cburch.logisim.proj.Action;
-import com.cburch.logisim.proj.Project;
-import com.cburch.logisim.std.base.BaseLibrary;
 import com.cburch.logisim.std.base.Text;
 import com.cburch.logisim.std.gates.GateKeyboardModifier;
 import com.cburch.logisim.std.wiring.ProbeAttributes;
@@ -168,17 +166,12 @@ public class AddTool extends Tool implements Transferable, PropertyChangeListene
     matrixPlace = false;
   }
 
-  private Tool determineNext(Project proj) {
-    final var afterAdd = AppPreferences.ADD_AFTER.get();
-    if (afterAdd.equals(AppPreferences.ADD_AFTER_UNCHANGED)) {
-      return null;
-    } else { // switch to Edit Tool
-      final var base = proj.getLogisimFile().getLibrary(BaseLibrary._ID);
-      if (base == null) {
-        return null;
-      } else {
-        return base.getTool(EditTool._ID);
-      }
+  public void finishPlacement(Canvas canvas) {
+    final var proj = canvas.getProject();
+    proj.setTool(proj.getDefaultTool());
+    final var act = SelectionActions.dropAll(canvas.getSelection());
+    if (act != null) {
+      proj.doAction(act);
     }
   }
 
@@ -405,16 +398,7 @@ public class AddTool extends Tool implements Transferable, PropertyChangeListene
               setFacing(canvas, Direction.NORTH);
             }
           } else if (code == KeyEvent.VK_ESCAPE) {
-            final var proj = canvas.getProject();
-            final var base = proj.getLogisimFile().getLibrary(BaseLibrary._ID);
-            final var next = (base == null) ? null : base.getTool(EditTool._ID);
-            if (next != null) {
-              proj.setTool(next);
-              final var act = SelectionActions.dropAll(canvas.getSelection());
-              if (act != null) {
-                proj.doAction(act);
-              }
-            }
+            finishPlacement(canvas);
           } else if (code == KeyEvent.VK_BACK_SPACE) {
             if (lastAddition != null && canvas.getProject().getLastAction() == lastAddition) {
               canvas.getProject().undoAction();
@@ -624,14 +608,8 @@ public class AddTool extends Tool implements Transferable, PropertyChangeListene
       setState(canvas, SHOW_NONE);
     }
 
-    final var proj = canvas.getProject();
-    final var next = determineNext(proj);
-    if (next != null) {
-      proj.setTool(next);
-      final var act = SelectionActions.dropAll(canvas.getSelection());
-      if (act != null) {
-        proj.doAction(act);
-      }
+    if (AppPreferences.ADD_AFTER_EDIT.equals(AppPreferences.ADD_AFTER.get())) {
+      finishPlacement(canvas);
       if (!added.isEmpty()) {
         canvas.getSelection().addAll(added);
       }

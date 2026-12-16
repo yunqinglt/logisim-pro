@@ -264,7 +264,7 @@ public class Frame extends LFrame.MainWindow implements LocaleListener {
 
     project.setFrame(this, offset);
     if (project.getTool() == null) {
-      project.setTool(project.getOptions().getToolbarData().getFirstTool());
+      project.setTool(project.getDefaultTool());
     }
     mainPanel.addChangeListener(myProjectListener);
     AppPreferences.TOOLBAR_PLACEMENT.addPropertyChangeListener(myProjectListener);
@@ -1044,7 +1044,7 @@ public class Frame extends LFrame.MainWindow implements LocaleListener {
 
       if (action == ProjectEvent.ACTION_SET_FILE) {
         buildTitleString();
-        project.setTool(project.getOptions().getToolbarData().getFirstTool());
+        project.setTool(project.getDefaultTool());
         placeToolbar();
       } else if (action == ProjectEvent.ACTION_SET_STATE) {
         if (event.getData() instanceof CircuitState state) {

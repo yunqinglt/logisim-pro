@@ -381,6 +381,8 @@ public class Canvas extends JPanel
     final var dim = (canvasPane == null)
             ? new Dimension(width, height)
             : canvasPane.supportPreferredSize(width, height);
+    dim.width = Math.max(dim.width, 2 * viewport.getWidth());
+    dim.height = Math.max(dim.height, 2 * viewport.getHeight());
     if (!immediate) {
       final var old = oldPreferredSize;
       if (old != null
@@ -919,12 +921,16 @@ public class Canvas extends JPanel
           MouseWheelListener {
 
     boolean menuOn = false;
+    private Point panPointer;
+    private boolean panDragged;
+    private int dragButton;
 
     private Tool getToolFor(MouseEvent e) {
       if (menuOn) {
         return null;
       }
 
+      if (panPointer != null) return proj.getTool();
       Tool ret = mappings.getToolFor(e);
       if (ret == null) {
         return proj.getTool();
@@ -991,7 +997,14 @@ public class Canvas extends JPanel
 
     @Override
     public void mouseDragged(MouseEvent e) {
-      if (dragTool != null) {
+      if (panPointer != null) {
+        final var pointer = e.getLocationOnScreen();
+        setScrollBar(
+            getHorizontalScrollBar() + panPointer.x - pointer.x,
+            getVerticalScrollBar() + panPointer.y - pointer.y);
+        panPointer = pointer;
+        panDragged = true;
+      } else if (dragTool != null) {
         dragTool.mouseDragged(Canvas.this, getGraphics(), e);
         final var zoomModel = proj.getFrame().getZoomModel();
         double zoomFactor = zoomModel.getZoomFactor();
@@ -1044,6 +1057,21 @@ public class Canvas extends JPanel
     @Override
     public void mousePressed(MouseEvent e) {
       int button = e.getButton();
+      if (menuOn || panPointer != null) return;
+      if (button == MouseEvent.BUTTON3 && proj.getTool() instanceof AddTool placement) {
+        dragTool = null;
+        placement.finishPlacement(Canvas.this);
+        return;
+      }
+      if (dragTool != null) return;
+      if (button == MouseEvent.BUTTON2 && canvasPane != null) {
+        stopAutoPan();
+        Canvas.this.requestFocusInWindow();
+        panPointer = e.getLocationOnScreen();
+        panDragged = false;
+        setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+        return;
+      }
       if (button >= 4 && button <= 7) {
         if (canvasPane != null) {
           final var bar = canvasPane.getHorizontalScrollBar();
@@ -1071,6 +1099,7 @@ public class Canvas extends JPanel
         Canvas.this.requestFocus();
         dragTool = getToolFor(e);
         if (dragTool != null) {
+          dragButton = button;
           dragTool.mousePressed(Canvas.this, getGraphics(), e);
           if (e.getButton() != MouseEvent.BUTTON1) {
             tempTool = proj.getTool();
@@ -1083,16 +1112,26 @@ public class Canvas extends JPanel
 
     @Override
     public void mouseReleased(MouseEvent e) {
-      if ((e.getButton() == MouseEvent.BUTTON1
-              && viewport.zoomButtonVisible
-              && autoZoomButtonClicked(
-                  viewport.getSize(),
-                  e.getX() * getZoomFactor() - getHorizontalScrollBar(),
-                  e.getY() * getZoomFactor() - getVerticalScrollBar())
-              && viewport.zoomButtonColor != DEFAULT_ZOOM_BUTTON_COLOR)
-          || (AppPreferences.RECENTER_ON_DOUBLE_MIDDLE_MOUSE.get()
-              && e.getButton() == MouseEvent.BUTTON2
-              && e.getClickCount() == 2)) {
+      if (panPointer != null) {
+        if (e.getButton() != MouseEvent.BUTTON2) return;
+        panPointer = null;
+        if (!panDragged && e.getClickCount() == 2
+            && AppPreferences.RECENTER_ON_DOUBLE_MIDDLE_MOUSE.get()) {
+          center();
+        }
+        final var tool = proj.getTool();
+        setCursor(tool == null ? Cursor.getDefaultCursor() : tool.getCursor());
+        if (tool instanceof AddTool) tool.mouseMoved(Canvas.this, getGraphics(), e);
+        return;
+      }
+      if (dragTool != null && e.getButton() != dragButton) return;
+      if (e.getButton() == MouseEvent.BUTTON1
+          && viewport.zoomButtonVisible
+          && autoZoomButtonClicked(
+              viewport.getSize(),
+              e.getX() * getZoomFactor() - getHorizontalScrollBar(),
+              e.getY() * getZoomFactor() - getVerticalScrollBar())
+          && viewport.zoomButtonColor != DEFAULT_ZOOM_BUTTON_COLOR) {
         center();
         setCursor(proj.getTool().getCursor());
       }
@@ -1116,10 +1155,11 @@ public class Canvas extends JPanel
     @Override
     public void mouseWheelMoved(MouseWheelEvent mwe) {
       final var tool = proj.getTool();
-      if (mwe.isControlDown()) {
+      final var scrollPoke = tool instanceof PokeTool poke && poke.isScrollable();
+      if (mwe.isControlDown() || (!scrollPoke && !mwe.isShiftDown() && !mwe.isAltDown())) {
         repairMouseEvent(mwe);
         doZoom(mwe.getPoint(), mwe.getWheelRotation() < 0);
-      } else if (tool instanceof PokeTool && ((PokeTool) tool).isScrollable()) {
+      } else if (scrollPoke) {
         final var id = (mwe.getWheelRotation() < 0) ? KeyEvent.VK_UP : KeyEvent.VK_DOWN;
         final var e = new KeyEvent(mwe.getComponent(), KeyEvent.KEY_PRESSED, mwe.getWhen(), 0, id, '\0');
         tool.keyPressed(Canvas.this, e);

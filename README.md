@@ -1,3 +1,20 @@
+# Logisim Pro #
+
+这是基于 [Logisim-evolution](https://github.com/logisim-evolution/logisim-evolution) 的个人复刻版，默认使用 EDA 风格的电路画布操作。
+
+* **左键**：在空白处拖动框选，在元件主体上拖动移动元件，从端口拖出导线。
+* **连续放置**：在元件库或工具栏选择元件后，每次左键单击放置一个。右键或 `Esc` 结束放置，回到编辑工具。
+* **右键**：不在放置模式时，右击元件打开原有菜单。
+* **中键**：按住拖动画布，双击居中。平移不会触发元件，也不会中断连续放置。
+* **滚轮**：以指针为中心缩放。按住 `Shift` 水平滚动，按住 `Alt` 垂直滚动。
+
+需要切换输入电平时，选择工具栏的手形工具。若更喜欢单次放置，可在「偏好设置 → 布局 → 添加组件后」选择「切换到编辑工具」。
+
+使用 JDK 21，在仓库根目录运行 `./gradlew run` 启动，或运行 `./gradlew shadowJar` 将可执行 JAR 构建到 `build/libs/`。
+下方为上游项目说明，其中的预编译下载不包含本复刻版的手势改动。
+
+---
+
 [![Logisim-evolution](docs/img/logisim-evolution-logo.png)](https://github.com/logisim-evolution/logisim-evolution)
 
 ---
