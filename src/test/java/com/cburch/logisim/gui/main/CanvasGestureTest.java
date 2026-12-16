@@ -2,11 +2,13 @@ package com.cburch.logisim.gui.main;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -95,6 +97,62 @@ class CanvasGestureTest {
   }
 
   @Test
+  void contextMenuCanCaptureReleasesWithoutBlockingFurtherGestures() throws Exception {
+    SwingUtilities.invokeAndWait(() -> {
+      project.setTool(gate);
+      click(MouseEvent.BUTTON1, 150, 100);
+      click(MouseEvent.BUTTON3, 130, 100);
+      final var edit = project.getTool();
+      final var menu = mock(MenuTool.class);
+      project.getOptions().getMouseMappings().setToolFor(MouseEvent.BUTTON3_DOWN_MASK, menu);
+
+      for (int press = 0; press < 10; press++) {
+        click(MouseEvent.BUTTON1, 130, 100);
+        assertEquals(1, canvas.getSelection().getComponents().size());
+        send(MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON3, 130, 100);
+        click(MouseEvent.BUTTON1, 60, 40);
+        assertEquals(0, canvas.getSelection().getComponents().size());
+      }
+      verify(menu, times(10)).mousePressed(eq(canvas), any(), any());
+      assertNull(canvas.getDragTool());
+      assertSame(edit, project.getTool());
+      drag(MouseEvent.BUTTON1, 60, 40, 190, 160);
+      assertEquals(1, canvas.getSelection().getComponents().size());
+      drag(MouseEvent.BUTTON2, 300, 200, 225, 150);
+      assertEquals(75, canvas.getHorizontalScrollBar());
+      assertEquals(50, canvas.getVerticalScrollBar());
+    });
+  }
+
+  @Test
+  void controlClickTogglesSelectionEvenWithLegacyMenuMapping() throws Exception {
+    SwingUtilities.invokeAndWait(() -> {
+      project.setTool(gate);
+      click(MouseEvent.BUTTON1, 150, 100);
+      click(MouseEvent.BUTTON1, 250, 100);
+      click(MouseEvent.BUTTON3, 130, 100);
+      final var mappings = project.getOptions().getMouseMappings();
+      final var controlClick = MouseEvent.CTRL_DOWN_MASK | MouseEvent.BUTTON1_DOWN_MASK;
+      assertNull(mappings.getToolFor(controlClick));
+      click(MouseEvent.BUTTON1, 130, 100);
+      click(MouseEvent.BUTTON1, 230, 100, MouseEvent.CTRL_DOWN_MASK);
+      assertEquals(2, canvas.getSelection().getComponents().size());
+
+      final var menu = mock(MenuTool.class);
+      mappings.setToolFor(controlClick, menu);
+      click(MouseEvent.BUTTON1, 130, 100, MouseEvent.CTRL_DOWN_MASK);
+      final var selected = canvas.getSelection().getComponents();
+      assertEquals(1, selected.size());
+      assertEquals(Location.create(250, 100, true), selected.iterator().next().getLocation());
+      click(MouseEvent.BUTTON1, 130, 100, MouseEvent.CTRL_DOWN_MASK);
+      assertEquals(2, canvas.getSelection().getComponents().size());
+      verify(menu, never()).mousePressed(eq(canvas), any(), any());
+      click(MouseEvent.BUTTON1, 230, 100, MouseEvent.SHIFT_DOWN_MASK);
+      assertEquals(1, canvas.getSelection().getComponents().size());
+    });
+  }
+
+  @Test
   void rightClickCancelsBeforeFirstPlacement() throws Exception {
     SwingUtilities.invokeAndWait(() -> {
       project.setTool(gate);
@@ -149,8 +207,12 @@ class CanvasGestureTest {
   }
 
   private void click(int button, int left, int top) {
-    send(MouseEvent.MOUSE_PRESSED, button, left, top);
-    send(MouseEvent.MOUSE_RELEASED, button, left, top);
+    click(button, left, top, 0);
+  }
+
+  private void click(int button, int left, int top, int keys) {
+    send(MouseEvent.MOUSE_PRESSED, button, left, top, keys);
+    send(MouseEvent.MOUSE_RELEASED, button, left, top, keys);
   }
 
   private void drag(int button, int fromX, int fromY, int toX, int toY) {
@@ -160,7 +222,11 @@ class CanvasGestureTest {
   }
 
   private void send(int type, int button, int left, int top) {
-    final var modifiers = type == MouseEvent.MOUSE_RELEASED ? 0 : MouseEvent.getMaskForButton(button);
+    send(type, button, left, top, 0);
+  }
+
+  private void send(int type, int button, int left, int top, int keys) {
+    final var modifiers = type == MouseEvent.MOUSE_RELEASED ? keys : keys | MouseEvent.getMaskForButton(button);
     final var changed = type == MouseEvent.MOUSE_DRAGGED ? MouseEvent.NOBUTTON : button;
     canvas.dispatchEvent(
         new MouseEvent(canvas, type, 0, modifiers, left, top, left, top, 1, false, changed));

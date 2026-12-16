@@ -245,6 +245,7 @@ public class EditTool extends Tool {
   }
 
   private boolean isWiringPoint(Canvas canvas, Location loc, int modsEx) {
+    if ((modsEx & MouseEvent.CTRL_DOWN_MASK) != 0) return false;
     final var wiring = (modsEx & MouseEvent.ALT_DOWN_MASK) == 0;
     final var select = !wiring;
 

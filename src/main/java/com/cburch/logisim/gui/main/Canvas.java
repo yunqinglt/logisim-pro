@@ -43,6 +43,7 @@ import com.cburch.logisim.proj.ProjectListener;
 import com.cburch.logisim.tools.AddTool;
 import com.cburch.logisim.tools.EditTool;
 import com.cburch.logisim.tools.Library;
+import com.cburch.logisim.tools.MenuTool;
 import com.cburch.logisim.tools.PokeTool;
 import com.cburch.logisim.tools.TextTool;
 import com.cburch.logisim.tools.Tool;
@@ -931,12 +932,12 @@ public class Canvas extends JPanel
       }
 
       if (panPointer != null) return proj.getTool();
-      Tool ret = mappings.getToolFor(e);
-      if (ret == null) {
+      final var mapped = mappings.getToolFor(e);
+      if (mapped == null || (mapped instanceof MenuTool
+          && e.getModifiersEx() == (InputEvent.CTRL_DOWN_MASK | InputEvent.BUTTON1_DOWN_MASK))) {
         return proj.getTool();
-      } else {
-        return ret;
       }
+      return mapped;
     }
 
     //
@@ -1097,7 +1098,12 @@ public class Canvas extends JPanel
         viewport.repaint();
       } else {
         Canvas.this.requestFocus();
-        dragTool = getToolFor(e);
+        final var tool = getToolFor(e);
+        if (tool instanceof MenuTool) {
+          tool.mousePressed(Canvas.this, getGraphics(), e);
+          return;
+        }
+        dragTool = tool;
         if (dragTool != null) {
           dragButton = button;
           dragTool.mousePressed(Canvas.this, getGraphics(), e);

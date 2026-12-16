@@ -38,7 +38,6 @@ import com.cburch.logisim.util.StringGetter;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Graphics;
-import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -427,6 +426,7 @@ public class SelectTool extends Tool {
     canvas.requestFocusInWindow();
     final var proj = canvas.getProject();
     final var sel = proj.getSelection();
+    final var toggleSelection = e.isShiftDown() || e.isControlDown();
     start = Location.create(e.getX(), e.getY(), false);
     curDx = 0;
     curDy = 0;
@@ -436,7 +436,7 @@ public class SelectTool extends Tool {
     // selection is being modified
     final var inSel = sel.getComponentsContaining(start, g);
     if (!inSel.isEmpty()) {
-      if ((e.getModifiersEx() & InputEvent.SHIFT_DOWN_MASK) == 0) {
+      if (!toggleSelection) {
         setState(proj, MOVING);
         proj.repaintCanvas();
         return;
@@ -452,12 +452,10 @@ public class SelectTool extends Tool {
     final var circuit = canvas.getCircuit();
     final var clicked = circuit.getAllContaining(start, g);
     if (!clicked.isEmpty()) {
-      if ((e.getModifiersEx() & InputEvent.SHIFT_DOWN_MASK) == 0) {
-        if (sel.getComponentsContaining(start).isEmpty()) {
-          final var act = SelectionActions.dropAll(sel);
-          if (act != null) {
-            proj.doAction(act);
-          }
+      if (!toggleSelection && sel.getComponentsContaining(start).isEmpty()) {
+        final var act = SelectionActions.dropAll(sel);
+        if (act != null) {
+          proj.doAction(act);
         }
       }
       for (final var comp : clicked) {
@@ -472,7 +470,7 @@ public class SelectTool extends Tool {
 
     // The user clicked on the background. This is a rectangular
     // selection (maybe with the shift key down).
-    if ((e.getModifiersEx() & InputEvent.SHIFT_DOWN_MASK) == 0) {
+    if (!toggleSelection) {
       final var act = SelectionActions.dropAll(sel);
       if (act != null) {
         proj.doAction(act);
@@ -538,7 +536,7 @@ public class SelectTool extends Tool {
       setState(proj, IDLE);
       proj.repaintCanvas();
     }
-    if (e.getClickCount() >= 2) {
+    if (e.getClickCount() >= 2 && !e.isControlDown()) {
       final var comps = canvas.getProject().getSelection().getComponents();
       if (comps.size() == 1) {
         for (final var comp : comps) {
