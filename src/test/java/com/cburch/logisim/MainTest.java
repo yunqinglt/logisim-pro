@@ -41,6 +41,23 @@ class MainTest {
   }
 
   @Test
+  void recognizesDwmDesktopAndNamedSessions() {
+    assertTrue(Main.needsDwmWorkaround(Map.of("DISPLAY", ":0", "XDG_CURRENT_DESKTOP", "DWM:GNOME")));
+    assertTrue(Main.needsDwmWorkaround(Map.of("DISPLAY", ":0", "XDG_SESSION_DESKTOP", "dwm")));
+    assertTrue(Main.needsDwmWorkaround(Map.of("DISPLAY", ":0", "DESKTOP_SESSION", "dwm-nord")));
+  }
+
+  @Test
+  void leavesOtherDesktopsAndExplicitAwtSettingsAlone() {
+    assertFalse(Main.needsDwmWorkaround(Map.of("DISPLAY", ":0", "XDG_CURRENT_DESKTOP", "KDE")));
+    assertFalse(Main.needsDwmWorkaround(Map.of("XDG_CURRENT_DESKTOP", "dwm")));
+    assertFalse(Main.needsDwmWorkaround(Map.of(
+        "DISPLAY", ":0", "XDG_SESSION_TYPE", "wayland", "DESKTOP_SESSION", "dwm")));
+    assertFalse(Main.needsDwmWorkaround(Map.of(
+        "DISPLAY", ":0", "DESKTOP_SESSION", "dwm", "_JAVA_AWT_WM_NONREPARENTING", "1")));
+  }
+
+  @Test
   void emptyNodeIsNewInstall() {
     assertTrue(Main.isNewInstall(node));
   }

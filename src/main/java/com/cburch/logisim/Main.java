@@ -21,10 +21,13 @@ import com.formdev.flatlaf.FlatIntelliJLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.formdev.flatlaf.themes.FlatMacLightLaf;
+import com.sun.jna.NativeLibrary;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.Locale;
+import java.util.Map;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 import javax.swing.UIManager;
@@ -32,6 +35,8 @@ import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.plaf.FontUIResource;
 
 public class Main {
+  private static final String NONREPARENTING = "_JAVA_AWT_WM_NONREPARENTING";
+
   /**
    * Application entry point.
    *
@@ -44,6 +49,7 @@ public class Main {
     if (isNewInstall(node)) {
       node.putBoolean(AppPreferences.FOLLOW_SYSTEM_THEME_KEY, true);
     }
+    configureDwm();
 
     // To print debug log level information, run with:
     //    java -Dorg.slf4j.simpleLogger.defaultLogLevel=debug
@@ -112,6 +118,35 @@ public class Main {
       OptionPane.showMessageDialog(null, strWriter.toString());
       System.exit(100);
     }
+  }
+
+  private static void configureDwm() {
+    if (!"Linux".equals(System.getProperty("os.name"))
+        || Boolean.getBoolean("java.awt.headless")
+        || !needsDwmWorkaround(System.getenv())) return;
+
+    // XToolkit reads the native environment, not Java system properties, during AWT startup.
+    try {
+      final var setenv = NativeLibrary.getProcess().getFunction("setenv");
+      if (setenv.invokeInt(new Object[] {NONREPARENTING, "1", 0}) == 0) return;
+    } catch (LinkageError | RuntimeException ex) {
+      System.err.println("Cannot configure AWT for dwm: " + ex.getMessage());
+    }
+    System.err.println("For dwm, launch Logisim with " + NONREPARENTING + "=1");
+  }
+
+  static boolean needsDwmWorkaround(Map<String, String> environment) {
+    if (environment.containsKey(NONREPARENTING)
+        || environment.getOrDefault("DISPLAY", "").isBlank()
+        || "wayland".equalsIgnoreCase(environment.get("XDG_SESSION_TYPE"))) return false;
+    final var keys = new String[] {"XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "DESKTOP_SESSION"};
+    for (final var key : keys) {
+      for (final var desktop : environment.getOrDefault(key, "").split(":")) {
+        final var name = desktop.strip().toLowerCase(Locale.ROOT);
+        if (name.equals("dwm") || name.startsWith("dwm-")) return true;
+      }
+    }
+    return false;
   }
 
   // Treat a failure to read the node as an existing install, so the theme is left alone.

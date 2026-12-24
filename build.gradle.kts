@@ -51,6 +51,7 @@ dependencies {
   implementation("org.slf4j:slf4j-api:2.0.20")
   implementation("org.slf4j:slf4j-simple:2.0.20")
   implementation("com.formdev:flatlaf:3.8")
+  implementation("net.java.dev.jna:jna:5.19.1")
   implementation("commons-cli:commons-cli:1.11.0")
   implementation("com.vladsch.flexmark:flexmark-all:0.64.8")
   implementation("org.apache.commons:commons-text:1.15.0")
