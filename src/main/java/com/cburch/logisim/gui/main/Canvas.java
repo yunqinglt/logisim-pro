@@ -122,6 +122,7 @@ public class Canvas extends JPanel
   private final TickCounter tickCounter;
   private final CanvasPaintCoordinator paintCoordinator;
   private final CanvasPainter painter;
+  private WireSet focusedNet = WireSet.EMPTY;
   private final Timer autoPanTimer;
   private final Object repaintLock = new Object(); // for waitForRepaintDone
   private int autoPanDeltaX;
@@ -838,6 +839,24 @@ public class Canvas extends JPanel
     painter.setHighlightedWires(value);
   }
 
+  WireSet getFocusedNet() {
+    return focusedNet;
+  }
+
+  public void toggleNetHighlight(Component component) {
+    final var wire = getCircuit().findNetWire(component);
+    if (wire == null) return;
+    focusedNet = focusedNet.containsWire(wire) ? WireSet.EMPTY : getCircuit().getWireSet(wire);
+    repaint();
+  }
+
+  public boolean clearNetHighlight() {
+    if (focusedNet == WireSet.EMPTY) return false;
+    focusedNet = WireSet.EMPTY;
+    repaint();
+    return true;
+  }
+
   public void setHorizontalScrollBar(int posX) {
     canvasPane.getHorizontalScrollBar().setValue(posX);
   }
@@ -1246,6 +1265,9 @@ public class Canvas extends JPanel
     @Override
     public void circuitChanged(CircuitEvent event) {
       int act = event.getAction();
+      if (act == CircuitEvent.TRANSACTION_DONE || act == CircuitEvent.ACTION_CLEAR) {
+        clearNetHighlight();
+      }
       if (act == CircuitEvent.ACTION_REMOVE) {
         final var c = (Component) event.getData();
         if (c == painter.getHaloedComponent()) {
@@ -1322,6 +1344,10 @@ public class Canvas extends JPanel
     @Override
     public void projectChanged(ProjectEvent event) {
       int act = event.getAction();
+      if (act == ProjectEvent.ACTION_SET_CURRENT || act == ProjectEvent.ACTION_SET_FILE
+          || act == ProjectEvent.ACTION_SET_TOOL) {
+        clearNetHighlight();
+      }
       if (act == ProjectEvent.ACTION_SET_CURRENT) {
         viewport.setErrorMessage(null, null);
         if (painter.getHaloedComponent() != null) {

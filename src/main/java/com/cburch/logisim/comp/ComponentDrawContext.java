@@ -35,6 +35,7 @@ public class ComponentDrawContext {
   private boolean showColor;
   private final boolean printView;
   private WireSet highlightedWires;
+  private boolean dimOtherWires;
   private final InstancePainter instancePainter;
 
   public ComponentDrawContext(
@@ -292,7 +293,16 @@ public class ComponentDrawContext {
   }
 
   public void setHighlightedWires(WireSet value) {
+    setHighlightedWires(value, false);
+  }
+
+  public void setHighlightedWires(WireSet value, boolean dimOthers) {
     this.highlightedWires = value == null ? WireSet.EMPTY : value;
+    this.dimOtherWires = dimOthers;
+  }
+
+  public boolean isDimmingOtherWires() {
+    return dimOtherWires;
   }
 
   public void setShowColor(boolean value) {

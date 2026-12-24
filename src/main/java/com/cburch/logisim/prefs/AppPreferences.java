@@ -1388,6 +1388,14 @@ public class AppPreferences {
   public static final PrefMonitor<KeyStroke> HOTKEY_EDIT_TOOL_DUPLICATE =
       create(new PrefMonitorKeyStroke("hotkeyEditToolDuplicate", KeyEvent.VK_INSERT, 0));
 
+  public static final PrefMonitor<KeyStroke> HOTKEY_EDIT_TOOL_OPEN_SUBCIRCUIT =
+      create(new PrefMonitorKeyStroke(
+          "hotkeyEditToolOpenSubcircuit", KeyEvent.VK_X, InputEvent.SHIFT_DOWN_MASK));
+
+  public static final PrefMonitor<KeyStroke> HOTKEY_EDIT_TOOL_HIGHLIGHT_NET =
+      create(new PrefMonitorKeyStroke(
+          "hotkeyEditToolHighlightNet", KeyEvent.VK_H, InputEvent.SHIFT_DOWN_MASK));
+
   public static final PrefMonitor<KeyStroke> HOTKEY_PROJ_MOVE_UP =
       create(new PrefMonitorKeyStroke("hotkeyProjMoveUp",
           KeyEvent.VK_U, InputEvent.SHIFT_DOWN_MASK | hotkeyMenuMask,
@@ -1484,6 +1492,10 @@ public class AppPreferences {
       HOTKEY_DIR_WEST.set(KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, 0));
       HOTKEY_EDIT_MENU_DUPLICATE.set(KeyStroke.getKeyStroke(KeyEvent.VK_D, hotkeyMenuMask));
       HOTKEY_EDIT_TOOL_DUPLICATE.set(KeyStroke.getKeyStroke(KeyEvent.VK_INSERT, 0));
+      HOTKEY_EDIT_TOOL_OPEN_SUBCIRCUIT.set(
+          KeyStroke.getKeyStroke(KeyEvent.VK_X, InputEvent.SHIFT_DOWN_MASK));
+      HOTKEY_EDIT_TOOL_HIGHLIGHT_NET.set(
+          KeyStroke.getKeyStroke(KeyEvent.VK_H, InputEvent.SHIFT_DOWN_MASK));
       HOTKEY_AUTO_LABEL_OPEN.set(KeyStroke.getKeyStroke(KeyEvent.VK_L, 0));
       HOTKEY_AUTO_LABEL_TOGGLE.set(KeyStroke.getKeyStroke(KeyEvent.VK_T, 0));
       HOTKEY_AUTO_LABEL_VIEW.set(KeyStroke.getKeyStroke(KeyEvent.VK_V, 0));

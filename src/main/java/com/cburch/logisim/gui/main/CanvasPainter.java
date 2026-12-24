@@ -138,7 +138,9 @@ class CanvasPainter implements PropertyChangeListener {
     // draw circuit and selection
     final var circState = proj.getCircuitState();
     final var context = new ComponentDrawContext(canvas, circ, circState, base, g, false);
-    context.setHighlightedWires(highlightedWires);
+    final var focused = canvas.getFocusedNet();
+    if (focused == WireSet.EMPTY) context.setHighlightedWires(highlightedWires);
+    else context.setHighlightedWires(focused, true);
     circ.draw(context, hidden);
     if (!(proj.getTool() instanceof PokeTool)) {
       sel.draw(context, hidden);

@@ -29,6 +29,7 @@ import com.cburch.logisim.std.wiring.Tunnel;
 import com.cburch.logisim.util.CollectionUtil;
 import com.cburch.logisim.util.GraphicsUtil;
 import com.cburch.logisim.util.IteratorUtil;
+import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.util.ArrayList;
@@ -931,6 +932,8 @@ public class CircuitWires {
     g.setColor(oldColor);
   }
 
+  private static final AlphaComposite DIMMED = AlphaComposite.SrcOver.derive(0.25f);
+
   void draw(ComponentDrawContext context, Collection<Component> hidden) {
     final var showState = context.getShowState();
     final var state = context.getCircuitState();
@@ -938,6 +941,8 @@ public class CircuitWires {
     g.setColor(Color.BLACK);
     GraphicsUtil.switchToWidth(g, Wire.WIDTH);
     final var highlighted = context.getHighlightedWires();
+    final var dimOthers = context.isDimmingOtherWires();
+    final var normal = g.getComposite();
 
     final var cmap = getConnectivity();
     final var isValid = cmap.isValid();
@@ -956,7 +961,11 @@ public class CircuitWires {
         } else {
           g.setColor(getBusValue(state, s).getColor());
         }
-        if (highlighted.containsWire(wire)) {
+        final var active = highlighted.containsWire(wire);
+        if (dimOthers) {
+          g.setComposite(active || !wb.isValid() || wire.isDrcHighlighted() ? normal : DIMMED);
+        }
+        if (active) {
           width = wb.isBus() ? Wire.HIGHLIGHTED_WIDTH_BUS : Wire.HIGHLIGHTED_WIDTH;
           GraphicsUtil.switchToWidth(g, width);
           g.drawLine(s.getX(), s.getY(), t.getX(), t.getY());
@@ -1002,8 +1011,10 @@ public class CircuitWires {
             }
             g.setColor(color);
 
+            final var active = highlighted.containsLocation(loc);
+            if (dimOthers) g.setComposite(active || !wb.isValid() ? normal : DIMMED);
             int radius =
-                highlighted.containsLocation(loc)
+                active
                     ? wb.isBus()
                         ? (int) (Wire.HIGHLIGHTED_WIDTH_BUS * Wire.DOT_MULTIPLY_FACTOR)
                         : (int) (Wire.HIGHLIGHTED_WIDTH * Wire.DOT_MULTIPLY_FACTOR)
@@ -1028,7 +1039,11 @@ public class CircuitWires {
           } else {
             g.setColor(Color.BLACK);
           }
-          if (highlighted.containsWire(wire)) {
+          final var active = highlighted.containsWire(wire);
+          if (dimOthers) {
+            g.setComposite(active || !wb.isValid() || wire.isDrcHighlighted() ? normal : DIMMED);
+          }
+          if (active) {
             GraphicsUtil.switchToWidth(g, Wire.WIDTH + 2);
             g.drawLine(s.getX(), s.getY(), t.getX(), t.getY());
             GraphicsUtil.switchToWidth(g, Wire.WIDTH);
@@ -1060,7 +1075,9 @@ public class CircuitWires {
               } else {
                 g.setColor(Color.BLACK);
               }
-              var radius = highlighted.containsLocation(loc)
+              final var active = highlighted.containsLocation(loc);
+              if (dimOthers) g.setComposite(active || !wireBundle.isValid() ? normal : DIMMED);
+              var radius = active
                       ? (wireBundle.isBus() ? Wire.HIGHLIGHTED_WIDTH_BUS : Wire.HIGHLIGHTED_WIDTH)
                       : (wireBundle.isBus() ? Wire.WIDTH_BUS : Wire.WIDTH);
               radius = (int) (radius * Wire.DOT_MULTIPLY_FACTOR);
@@ -1070,6 +1087,7 @@ public class CircuitWires {
         }
       }
     }
+    if (dimOthers) g.setComposite(normal);
   }
 
   // There are only two threads that need to use the connectivity map, I think:
@@ -1157,6 +1175,38 @@ public class CircuitWires {
 
   Set<Wire> getWires() {
     return wires;
+  }
+
+  Wire findNetWire(Component component) {
+    if (component instanceof Wire wire) return wire;
+    final var connectivity = getConnectivity();
+    WireBundle selected = null;
+    Wire candidate = null;
+    boolean hasOutput = false;
+    for (final var end : component.getEnds()) {
+      if (hasOutput && !end.isOutput()) continue;
+      final var bundle = connectivity.getBundleAt(end.getLocation());
+      if (bundle == null) continue;
+      final var wire = firstWire(bundle);
+      if (wire == null) continue;
+      if (selected == null || (end.isOutput() && !hasOutput)) {
+        selected = bundle;
+        candidate = wire;
+        hasOutput = end.isOutput();
+      } else if (bundle != selected) {
+        if (hasOutput) return null;
+        candidate = null;
+      }
+    }
+    return candidate;
+  }
+
+  private Wire firstWire(WireBundle bundle) {
+    for (final var location : bundle.xpoints) {
+      final var connected = points.getWires(location);
+      if (!connected.isEmpty()) return connected.iterator().next();
+    }
+    return null;
   }
 
   WireSet getWireSet(Wire start) {

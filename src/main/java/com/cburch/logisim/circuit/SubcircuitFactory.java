@@ -59,9 +59,7 @@ public class SubcircuitFactory extends InstanceFactory {
 
     @Override
     public void actionPerformed(ActionEvent e) {
-      final var superState = proj.getCircuitState();
-      if (superState == null) return;
-      proj.setCircuitState(getSubstate(superState, instance.getComponent()));
+      openInstance(proj, instance.getComponent());
     }
 
     @Override
@@ -294,6 +292,11 @@ public class SubcircuitFactory extends InstanceFactory {
 
   public void setSubcircuit(Circuit sub) {
     source = sub;
+  }
+
+  public void openInstance(Project project, Component component) {
+    final var parent = project.getCircuitState();
+    if (parent != null) project.setCircuitState(getSubstate(parent, component));
   }
 
   public CircuitState getSubstate(CircuitState superState, Component comp) {

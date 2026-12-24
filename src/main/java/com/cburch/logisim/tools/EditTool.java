@@ -14,6 +14,7 @@ import static com.cburch.logisim.tools.Strings.S;
 import com.cburch.logisim.LogisimVersion;
 import com.cburch.logisim.circuit.CircuitEvent;
 import com.cburch.logisim.circuit.CircuitListener;
+import com.cburch.logisim.circuit.SubcircuitFactory;
 import com.cburch.logisim.circuit.Wire;
 import com.cburch.logisim.comp.Component;
 import com.cburch.logisim.comp.ComponentDrawContext;
@@ -278,6 +279,13 @@ public class EditTool extends Tool {
     return select;
   }
 
+  private static Component singleSelection(Canvas canvas) {
+    final var selection = canvas.getSelection();
+    final var anchored = selection.getAnchoredComponents();
+    return anchored.size() == 1 && selection.getFloatingComponents().isEmpty()
+        ? anchored.iterator().next() : null;
+  }
+
   @Override
   public void keyPressed(Canvas canvas, KeyEvent e) {
     int code = e.getKeyCode();
@@ -290,6 +298,21 @@ public class EditTool extends Tool {
       } else {
         wiring.keyPressed(canvas, e);
       }
+    } else if (((PrefMonitorKeyStroke) AppPreferences.HOTKEY_EDIT_TOOL_OPEN_SUBCIRCUIT)
+        .compare(code, modifier)) {
+      final var selected = singleSelection(canvas);
+      if (selected != null && selected.getFactory() instanceof SubcircuitFactory factory) {
+        factory.openInstance(canvas.getProject(), selected);
+      }
+      e.consume();
+    } else if (((PrefMonitorKeyStroke) AppPreferences.HOTKEY_EDIT_TOOL_HIGHLIGHT_NET)
+        .compare(code, modifier)) {
+      final var selected = singleSelection(canvas);
+      if (selected != null) canvas.toggleNetHighlight(selected);
+      else if (canvas.getSelection().isEmpty()) canvas.clearNetHighlight();
+      e.consume();
+    } else if (code == KeyEvent.VK_ESCAPE && canvas.clearNetHighlight()) {
+      e.consume();
     } else if (((PrefMonitorKeyStroke) AppPreferences.HOTKEY_EDIT_TOOL_DUPLICATE)
         .compare(code, modifier)) {
       final var act = SelectionActions.duplicate(canvas.getSelection());

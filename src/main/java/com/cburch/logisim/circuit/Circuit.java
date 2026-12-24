@@ -815,6 +815,10 @@ public class Circuit {
     return wires.getWireSet(start);
   }
 
+  public Wire findNetWire(Component component) {
+    return wires.findNetWire(component);
+  }
+
   public boolean hasConflict(Component comp) {
     return wires.points.hasConflict(comp) || isDoubleMapped(comp);
   }

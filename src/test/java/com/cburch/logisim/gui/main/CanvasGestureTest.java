@@ -1,9 +1,12 @@
 package com.cburch.logisim.gui.main;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -12,21 +15,31 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.cburch.logisim.circuit.Circuit;
+import com.cburch.logisim.circuit.CircuitMutation;
+import com.cburch.logisim.circuit.Wire;
+import com.cburch.logisim.circuit.WireSet;
+import com.cburch.logisim.comp.Component;
 import com.cburch.logisim.data.Location;
 import com.cburch.logisim.file.Loader;
 import com.cburch.logisim.file.LogisimFile;
 import com.cburch.logisim.gui.generic.BasicZoomModel;
 import com.cburch.logisim.gui.generic.CanvasPane;
+import com.cburch.logisim.gui.generic.RegTabContent;
 import com.cburch.logisim.gui.generic.ZoomControl;
 import com.cburch.logisim.gui.generic.ZoomModel;
+import com.cburch.logisim.instance.StdAttr;
 import com.cburch.logisim.prefs.AppPreferences;
 import com.cburch.logisim.proj.Project;
+import com.cburch.logisim.std.wiring.Tunnel;
 import com.cburch.logisim.tools.AddTool;
 import com.cburch.logisim.tools.EditTool;
 import com.cburch.logisim.tools.MenuTool;
 import com.cburch.logisim.tools.PokeTool;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
+import java.awt.image.BufferedImage;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
@@ -150,6 +163,136 @@ class CanvasGestureTest {
       click(MouseEvent.BUTTON1, 230, 100, MouseEvent.SHIFT_DOWN_MASK);
       assertEquals(1, canvas.getSelection().getComponents().size());
     });
+  }
+
+  @Test
+  void shiftXEntersOnlyTheSelectedSubcircuitInstance() throws Exception {
+    SwingUtilities.invokeAndWait(() -> {
+      final var parent = project.getCircuitState();
+      final var child = new Circuit("child", project.getLogisimFile(), project);
+      project.getLogisimFile().addCircuit(child);
+      final var factory = child.getSubcircuitFactory();
+      final var chip = factory.createComponent(Location.create(100, 100, true),
+          factory.createAttributeSet());
+      final var other = factory.createComponent(Location.create(300, 100, true),
+          factory.createAttributeSet());
+      final var wire = horizontalWire(200);
+      add(chip, other, wire);
+      pressShift(KeyEvent.VK_X);
+      assertSame(parent, project.getCircuitState());
+      canvas.getSelection().add(chip);
+      canvas.getSelection().add(other);
+      pressShift(KeyEvent.VK_X);
+      assertSame(parent, project.getCircuitState());
+      click(MouseEvent.BUTTON1, 135, 200);
+      pressShift(KeyEvent.VK_H);
+      assertTrue(canvas.getFocusedNet().containsWire(wire));
+      canvas.getSelection().clear(null);
+      canvas.getSelection().add(other);
+      final var expected = factory.getSubstate(parent, other);
+      pressShift(KeyEvent.VK_X);
+      assertSame(expected, project.getCircuitState());
+      assertSame(parent, expected.getParentState());
+      assertSame(WireSet.EMPTY, canvas.getFocusedNet());
+    });
+  }
+
+  @Test
+  void shiftHTracesTunnelsAndDimsOnlyUnrelatedWires() throws Exception {
+    SwingUtilities.invokeAndWait(() -> {
+      when(project.getFrame().getRegTabContent()).thenReturn(mock(RegTabContent.class));
+      final var local = horizontalWire(100);
+      final var remote = horizontalWire(200);
+      final var unrelated = horizontalWire(300);
+      final var symbol = tunnel(100);
+      add(symbol, tunnel(200), local, remote, unrelated);
+      canvas.getSelection().add(symbol);
+      final var normal = renderCanvas();
+      pressShift(KeyEvent.VK_H);
+      assertTrue(canvas.getFocusedNet().containsWire(local));
+      assertTrue(canvas.getFocusedNet().containsWire(remote));
+      assertFalse(canvas.getFocusedNet().containsWire(unrelated));
+      final var focused = renderCanvas();
+      assertNotEquals(normal.getRGB(135, 300), focused.getRGB(135, 300));
+      assertNotEquals(focused.getRGB(135, 305), focused.getRGB(135, 300));
+      canvas.getSelection().clear(null);
+      canvas.getSelection().add(remote);
+      assertTrue(canvas.getFocusedNet().containsWire(remote));
+      pressShift(KeyEvent.VK_H);
+      assertSame(WireSet.EMPTY, canvas.getFocusedNet());
+      canvas.setHighlightedWires(canvas.getCircuit().getWireSet(local));
+      assertEquals(normal.getRGB(135, 300), renderCanvas().getRGB(135, 300));
+    });
+  }
+
+  @Test
+  void shiftHPrefersUniqueOutputAndClearsOnEscapeOrEdits() throws Exception {
+    SwingUtilities.invokeAndWait(() -> {
+      final var factory = gate.getFactory();
+      final var component = factory.createComponent(Location.create(100, 100, true),
+          factory.createAttributeSet());
+      final var first = component.getEnd(1).getLocation();
+      final var second = component.getEnd(2).getLocation();
+      final var input = Wire.create(first.translate(-50, 0), first);
+      final var other = Wire.create(second.translate(-50, 0), second);
+      final var output = horizontalWire(100);
+      add(component, input, other);
+      canvas.getSelection().add(component);
+      pressShift(KeyEvent.VK_X);
+      pressShift(KeyEvent.VK_H);
+      assertSame(WireSet.EMPTY, canvas.getFocusedNet());
+      add(output);
+      pressShift(KeyEvent.VK_H);
+      assertTrue(canvas.getFocusedNet().containsWire(output));
+      assertFalse(canvas.getFocusedNet().containsWire(input));
+      press(KeyEvent.VK_ESCAPE, 0);
+      assertSame(WireSet.EMPTY, canvas.getFocusedNet());
+      pressShift(KeyEvent.VK_H);
+      assertTrue(canvas.getFocusedNet().containsWire(output));
+      final var remove = new CircuitMutation(canvas.getCircuit());
+      remove.remove(output);
+      remove.execute();
+      assertSame(WireSet.EMPTY, canvas.getFocusedNet());
+    });
+  }
+
+  private void add(Component... components) {
+    final var mutation = new CircuitMutation(canvas.getCircuit());
+    for (final var component : components) mutation.add(component);
+    mutation.execute();
+  }
+
+  private static Component tunnel(int top) {
+    final var attrs = Tunnel.FACTORY.createAttributeSet();
+    attrs.setValue(StdAttr.LABEL, "DATA");
+    return Tunnel.FACTORY.createComponent(Location.create(100, top, true), attrs);
+  }
+
+  private static Wire horizontalWire(int top) {
+    return Wire.create(Location.create(100, top, true), Location.create(200, top, true));
+  }
+
+  private BufferedImage renderCanvas() {
+    final var image = new BufferedImage(600, 400, BufferedImage.TYPE_INT_RGB);
+    final var graphics = image.createGraphics();
+    try {
+      graphics.setClip(0, 0, image.getWidth(), image.getHeight());
+      canvas.paintComponent(graphics);
+      return image;
+    } finally {
+      graphics.dispose();
+    }
+  }
+
+  private void pressShift(int key) {
+    press(key, KeyEvent.SHIFT_DOWN_MASK);
+  }
+
+  private void press(int key, int modifiers) {
+    final var event = new KeyEvent(canvas, KeyEvent.KEY_PRESSED, 0, modifiers, key,
+        KeyEvent.CHAR_UNDEFINED);
+    for (final var listener : canvas.getKeyListeners()) listener.keyPressed(event);
+    assertTrue(event.isConsumed());
   }
 
   @Test
